@@ -1409,6 +1409,7 @@
     const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/data.json`;
     const r   = await fetch(url, {
       headers: { Authorization: `Bearer ${cfg.pat}`, Accept: 'application/vnd.github+json' },
+      cache: 'no-store',                      // GitHub sends max-age=60; a cached copy would undo recent saves
     });
     if (r.status === 404) return null;        // file not created yet
     if (!r.ok) throw Object.assign(new Error(`GitHub ${r.status}`), { status: r.status });
@@ -1444,6 +1445,13 @@
   let syncTimer = null;
   let syncChain = Promise.resolve();
   let lastPull  = 0;
+  const replacedShas = new Set();   // versions this tab has moved past; GitHub can briefly serve one after a save
+
+  function setFileSha(sha) {
+    if (cfg.fileSha && cfg.fileSha !== sha) replacedShas.add(cfg.fileSha);
+    cfg.fileSha = sha;
+    saveConfig(cfg);
+  }
 
   function setSyncState(state, detail) {
     const dot = document.getElementById('sync-dot');
@@ -1479,8 +1487,7 @@
   function adoptRemote(remote) {
     board = { ...emptyBoard(), ...remote.data };
     localStorage.setItem(BOARD_KEY, JSON.stringify(board));
-    cfg.fileSha = remote.sha;
-    saveConfig(cfg);
+    setFileSha(remote.sha);
     setDirty(false);
     showSynced();
     return true;
@@ -1493,8 +1500,7 @@
       'Cancel — keep this tab\'s version (the other device\'s changes are overwritten)'
     );
     if (loadOther) return adoptRemote(remote);
-    cfg.fileSha = remote.sha;
-    saveConfig(cfg);
+    setFileSha(remote.sha);
     return pushBoard();
   }
 
@@ -1503,13 +1509,15 @@
     setSyncState('syncing');
     const sentTs = board._ts;
     try {
-      cfg.fileSha = await ghPut(cfg, board);
+      setFileSha(await ghPut(cfg, board));
     } catch (e) {
       if (e.status !== 409) throw e;
       if (document.hidden) return;             // ask when the tab is back in view (pull on return)
-      return resolveConflict(await ghGet(cfg));
+      const remote = await ghGet(cfg);
+      if (replacedShas.has(remote.sha))
+        throw new Error('GitHub returned an outdated copy; your changes will retry on the next edit or when you return to this tab');
+      return resolveConflict(remote);
     }
-    saveConfig(cfg);
     if (board._ts === sentTs) setDirty(false); // edits made mid-push stay dirty for the next push
     showSynced();
   }
@@ -1520,11 +1528,11 @@
     if (!remote) return pushBoard();
     if (!cfg.fileSha || localStorage.getItem(DIRTY_KEY) === null) { // never tracked here: newest wins
       if ((board._ts || 0) <= (remote.data._ts || 0)) return adoptRemote(remote);
-      cfg.fileSha = remote.sha;
+      setFileSha(remote.sha);
       setDirty(true);
       return pushBoard();
     }
-    if (remote.sha === cfg.fileSha) return pushBoard();
+    if (remote.sha === cfg.fileSha || replacedShas.has(remote.sha)) return pushBoard();
     return isDirty() ? resolveConflict(remote) : adoptRemote(remote);
   }
 
