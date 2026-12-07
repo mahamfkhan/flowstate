@@ -1411,7 +1411,7 @@
       headers: { Authorization: `Bearer ${cfg.pat}`, Accept: 'application/vnd.github+json' },
     });
     if (r.status === 404) return null;        // file not created yet
-    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    if (!r.ok) throw Object.assign(new Error(`GitHub ${r.status}`), { status: r.status });
     const j = await r.json();
     return { data: JSON.parse(b64dec(j.content)), sha: j.sha };
   }
@@ -1445,9 +1445,18 @@
   let syncChain = Promise.resolve();
   let lastPull  = 0;
 
-  function setSyncState(state) {
+  function setSyncState(state, detail) {
     const dot = document.getElementById('sync-dot');
-    if (dot) dot.className = 'sync-dot' + (state ? ' ' + state : '');
+    if (!dot) return;
+    dot.className = 'sync-dot' + (state ? ' ' + state : '');
+    dot.title = detail || 'GitHub sync status';
+  }
+
+  function syncErrorText(e) {
+    if (e.status === 401) return 'GitHub rejected the token (expired or mistyped). Update it via ⚙.';
+    if (e.status === 403 || e.status === 404)
+      return `Token can't write to ${cfg.owner}/${cfg.repo}. Check its Contents → Read & Write access.`;
+    return 'Sync failed: ' + e.message;
   }
   function showSynced() {
     setSyncState('synced');
@@ -1463,7 +1472,7 @@
     syncChain = syncChain
       .then(task)
       .then(changed => { if (changed) refreshAll(); return changed; })
-      .catch(e => { console.error('Sync failed:', e); setSyncState('error'); });
+      .catch(e => { console.error('Sync failed:', e); setSyncState('error', syncErrorText(e)); });
     return syncChain;
   }
 
@@ -1614,7 +1623,8 @@
       if (pat) cfg.pat = pat;
       saveConfig(cfg);
       popup.remove();
-      scheduleSave();
+      setSyncState('syncing');
+      queueSync(pullBoard);
     }
 
     save.addEventListener('click', (e) => { e.stopPropagation(); commit(); });
