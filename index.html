@@ -1175,7 +1175,7 @@
     <button id="triage-view-btn" class="triage-view-btn">🚦 Triage</button>
     <button id="day-view-btn" class="day-view-btn">⊞ Day view</button>
     <button id="sticky-view-btn" class="sticky-view-btn">🗒 Sticky notes</button>
-    <button id="cal-view-btn" class="cal-view-btn">🥂 Toasts</button>
+    <button id="cal-view-btn" class="cal-view-btn">📌 Remember</button>
     <div id="sync-dot" class="sync-dot" title="GitHub sync status"></div>
     <button id="sync-settings-btn" class="sync-settings-btn" title="GitHub sync settings">⚙</button>
   </div>
@@ -1189,10 +1189,10 @@
      <div class="home-body-inner">
       <div class="home-banner" id="home-banner">
         <div class="home-banner-text">
-          <div class="home-banner-title">✨ What did I get done today?</div>
+          <div class="home-banner-title">📌 Anything to remember from today?</div>
           <div class="home-banner-sub" id="home-banner-sub"></div>
         </div>
-        <button class="home-banner-btn" id="home-banner-btn">🥂 Add a toast</button>
+        <button class="home-banner-btn" id="home-banner-btn">📌 Note something</button>
       </div>
 
       <div class="home-banner urgent" id="home-urgent-banner">
@@ -1374,8 +1374,8 @@
   <div id="cal-view" class="cal-view">
     <div class="cal-header">
       <div>
-        <div class="cal-title">🥂 Toasts</div>
-        <div class="cal-sub">raise a toast to what you got done · hover a dot for details</div>
+        <div class="cal-title">📌 Things to remember</div>
+        <div class="cal-sub">good, bad or otherwise · hover a dot for details</div>
       </div>
       <button class="cal-close-btn" id="cal-close-btn">✕  Close</button>
     </div>
@@ -2635,7 +2635,7 @@
     const input = document.createElement('input');
     input.className = 'edit-popup-input';
     input.type = 'text';
-    input.placeholder = 'What did you do?';
+    input.placeholder = 'What happened?';
     if (isEdit) input.value = existingEntry.title;
     popup.appendChild(input);
 
@@ -2731,16 +2731,16 @@
   // ─────────────────────────────────────────────────
   //  Home
   // ─────────────────────────────────────────────────
-  function todayToastCount() {
+  function todayEntryCount() {
     return ((board.calendarLog || {})[todayISO()] || []).length;
   }
 
   function renderHomeBanner() {
-    const count = todayToastCount();
+    const count = todayEntryCount();
     const sub = document.getElementById('home-banner-sub');
     sub.textContent = count > 0
-      ? `${count} toast${count === 1 ? '' : 's'} raised today — keep going.`
-      : `Nothing logged yet today — what am I proud of?`;
+      ? `${count} thing${count === 1 ? '' : 's'} noted today.`
+      : `Nothing noted yet today.`;
   }
 
   function renderHomeUrgentBanner() {
